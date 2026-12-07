@@ -1,3 +1,5 @@
+import { parseAmount } from "./amount.ts";
+
 export type Lang = "lv" | "en";
 
 export function formatAmount(value: bigint, lang: Lang, maxFraction = 6): string {
@@ -60,7 +62,26 @@ export function formatRatio(vault: bigint, supply: bigint, lang: Lang): string |
   return frac ? `${whole.toString()}${decimal}${frac}` : whole.toString();
 }
 
-export function amountToInput(value: bigint, lang: Lang): string {
-  const text = formatAmount(value, "en", 18);
-  return lang === "lv" ? text.replace(".", ",") : text;
+/**
+ * Plain decimal for the amount input: no grouping separators.
+ * `exact` keeps the full wei value (used when Max equals the spendable balance).
+ * Otherwise the display is trimmed to 6 decimal places, unless that would
+ * collapse a positive amount to zero.
+ */
+export function amountToInput(value: bigint, lang: Lang, exact = false): string {
+  if (value <= 0n) return "0";
+  if (exact) return formatPlainAmount(value, lang, 18);
+  const trimmed = formatPlainAmount(value, lang, 6);
+  const parsed = parseAmount(trimmed);
+  if (!parsed.ok || parsed.value === 0n) return formatPlainAmount(value, lang, 18);
+  return trimmed;
+}
+
+function formatPlainAmount(value: bigint, lang: Lang, maxFraction: number): string {
+  const scale = 10n ** 18n;
+  const whole = value / scale;
+  const fraction = value % scale;
+  const digits = fraction.toString().padStart(18, "0").slice(0, maxFraction).replace(/0+$/, "");
+  if (!digits) return whole.toString();
+  return `${whole.toString()}${lang === "lv" ? "," : "."}${digits}`;
 }

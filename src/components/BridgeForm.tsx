@@ -5,7 +5,7 @@ import { CHAINS, type ChainKey } from "../config/chains.ts";
 import { DIRECTIONS, DIRECTION_IDS, type DirectionId } from "../config/directions.ts";
 import { errorCode, hasInjectedWallet } from "../hooks/useWallet.ts";
 import { useI18n } from "../i18n/I18n.tsx";
-import { ETH_GAS_RESERVE, maxSpendable, parseAmount } from "../lib/amount.ts";
+import { ETH_GAS_RESERVE, maxBridgeAmount, maxSpendable, parseAmount } from "../lib/amount.ts";
 import { capacityState, capacityWarning } from "../lib/capacity.ts";
 import type { BalanceBook, Transparency } from "../lib/chainReads.ts";
 import { assertApproveCall, assertBridgeCall, encodeApproveSk, encodeDirection, type TxCall } from "../lib/encode.ts";
@@ -259,11 +259,14 @@ export function BridgeForm({
                   aria-pressed={selected}
                   className="h-auto w-full flex-col items-start gap-1 px-3 py-3 text-left whitespace-normal"
                   onClick={() => {
-                  setDirection(id);
-                  setAck(false);
-                  setMessage(null);
-                  setApprovedAmount(null);
-                }}
+                    if (id !== direction) {
+                      setDirection(id);
+                      setAmountInput("");
+                    }
+                    setAck(false);
+                    setMessage(null);
+                    setApprovedAmount(null);
+                  }}
                 >
                   <span className="font-heading text-lg leading-none">{t.directions[id].title}</span>
                   <span className={`text-xs font-normal ${selected ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
@@ -311,9 +314,11 @@ export function BridgeForm({
                 disabled={balance === null}
                 onClick={() => {
                   if (balance === null) return;
-                  setAmountInput(amountToInput(maxSpendable(config.spendKind, balance), lang));
-                    setAck(false);
-                    setMessage(null);
+                  const filled = maxBridgeAmount(config.spendKind, balance, cap);
+                  const exact = filled === maxSpendable(config.spendKind, balance);
+                  setAmountInput(amountToInput(filled, lang, exact));
+                  setAck(false);
+                  setMessage(null);
                 }}
               >
                 {t.max}
@@ -323,13 +328,13 @@ export function BridgeForm({
           </div>
           {amountProblem ? <p className="mt-2 text-sm text-destructive">{amountProblem}</p> : null}
           <p className="mt-2 text-xs text-muted-foreground">
-            {t.gas}{" "}
-            {gas === null ? "…" : `${formatAmount(gas, lang)} ${sourceChain.nativeSymbol}`}
+            {t.forGas(gas === null ? "…" : formatAmount(gas, lang), sourceChain.nativeSymbol)}
             {" · "}
-            {t.destBalance}{" "}
-            {destinationBalance === null
-              ? "…"
-              : `${formatAmount(destinationBalance, lang)} ${config.destSymbol}`}
+            {t.youHaveOn(
+              CHAINS[config.destination].name,
+              destinationBalance === null ? "…" : formatAmount(destinationBalance, lang),
+              config.destSymbol,
+            )}
           </p>
           {parsed.ok ? (
             <p className="mt-1 text-sm">

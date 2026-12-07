@@ -2,7 +2,8 @@ import { AbiCoder, MaxUint256, getAddress, keccak256, solidityPacked, toUtf8Byte
 import { describe, expect, it } from "vitest";
 import { ADDRESSES, blockedRecipients } from "../config/addresses.ts";
 import { bridgeVaultIface, ethVaultIface, wrappedSkIface } from "./abi.ts";
-import { parseAmount } from "./amount.ts";
+import { ETH_GAS_RESERVE, maxBridgeAmount, maxSpendable, parseAmount } from "./amount.ts";
+import { amountToInput } from "./format.ts";
 import { formatWhen } from "./format.ts";
 import { capacityState, capacityWarning } from "./capacity.ts";
 import {
@@ -164,6 +165,62 @@ describe("capacity, amounts, and refs", () => {
     const tooFine = parseAmount("1.1234567890123456789");
     expect(tooFine.ok).toBe(false);
     if (!tooFine.ok) expect(tooFine.reason).toBe("decimals");
+  });
+
+  it("parses grouped amounts in both locales and rejects ambiguous groups", () => {
+    const lvBalance = 231250298554339427424791n;
+    const enBalance = 36049123904168891468757n;
+    expect(parseAmount("231\u00a0250,298554339427424791")).toEqual({ ok: true, value: lvBalance });
+    expect(parseAmount("231\u2009250,298554339427424791")).toEqual({ ok: true, value: lvBalance });
+    expect(parseAmount("231 250,298554339427424791")).toEqual({ ok: true, value: lvBalance });
+    expect(parseAmount("231,250,298554339427424791")).toEqual({ ok: true, value: lvBalance });
+    expect(parseAmount("36,049.123904168891468757")).toEqual({ ok: true, value: enBalance });
+    expect(parseAmount("1.234,56")).toEqual({ ok: true, value: 1_234_560_000_000_000_000_000n });
+    expect(parseAmount("1,234,567")).toEqual({ ok: true, value: 1_234_567_000_000_000_000_000_000n });
+    expect(parseAmount("0.001")).toEqual({ ok: true, value: 1_000_000_000_000_000n });
+    expect(parseAmount("1,234")).toEqual({ ok: true, value: 1_234_000_000_000_000_000n });
+    expect(parseAmount("1,23,4")).toEqual({ ok: false, reason: "invalid" });
+    expect(parseAmount("1.2.3")).toEqual({ ok: false, reason: "invalid" });
+    expect(parseAmount("1,234.56.7")).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("fills Max with a plain amount that parses back in both locales", () => {
+    const full = 231250298554339427424791n;
+    const lv = amountToInput(full, "lv", true);
+    const en = amountToInput(full, "en", true);
+    expect(lv).toBe("231250,298554339427424791");
+    expect(en).toBe("231250.298554339427424791");
+    expect(lv).not.toMatch(/[\s\u00a0\u2009]/);
+    expect(en).not.toContain(",");
+    expect(parseAmount(lv)).toEqual({ ok: true, value: full });
+    expect(parseAmount(en)).toEqual({ ok: true, value: full });
+
+    const capped = 36049123904168891468757n;
+    expect(amountToInput(capped, "en", false)).toBe("36049.123904");
+    expect(amountToInput(capped, "lv", false)).toBe("36049,123904");
+    expect(parseAmount(amountToInput(capped, "en", false))).toEqual({
+      ok: true,
+      value: 36_049_123_904_000_000_000_000n,
+    });
+    expect(parseAmount(amountToInput(capped, "lv", false))).toEqual({
+      ok: true,
+      value: 36_049_123_904_000_000_000_000n,
+    });
+    expect(parseAmount(amountToInput(1n, "lv", false))).toEqual({ ok: true, value: 1n });
+    expect(amountToInput(1n, "en", false)).toBe("0.000000000000000001");
+  });
+
+  it("caps Max at the remaining relayer capacity and keeps the ETH gas reserve", () => {
+    expect(maxBridgeAmount("erc20", 100n, { remaining: 40n, limitUnset: false })).toBe(40n);
+    expect(maxBridgeAmount("erc20", 100n, { remaining: 400n, limitUnset: false })).toBe(100n);
+    expect(maxBridgeAmount("erc20", 100n, { remaining: 0n, limitUnset: true })).toBe(100n);
+    expect(maxBridgeAmount("erc20", 100n, null)).toBe(100n);
+    expect(maxBridgeAmount("erc20", 100n, { remaining: 0n, limitUnset: false })).toBe(0n);
+    const eth = ETH_GAS_RESERVE + 50n;
+    expect(maxSpendable("native", eth)).toBe(50n);
+    expect(maxBridgeAmount("native", eth, null)).toBe(50n);
+    expect(maxBridgeAmount("native", eth, { remaining: 10n, limitUnset: false })).toBe(10n);
+    expect(maxBridgeAmount("native", ETH_GAS_RESERVE, { remaining: 10n ** 18n, limitUnset: false })).toBe(0n);
   });
 
   it("uses the tx hash for one bridge log and a packed hash for several", () => {
