@@ -67,11 +67,11 @@ The relayer waits about 12 PulseChain confirmations or 10 Base confirmations, th
 
 The page stores in-progress transfers in `localStorage` and, after a reload, keeps polling `usedRef(ref)` plus the destination `Transfer` (mint) or `Unlocked` log. A hash can also be pasted into “Sekot darījumam pēc hash”.
 
-Each destination contract has its own 24 hour `dailyLimit`, shared by everyone. The page reads `dailyLimit`, `windowStart`, and `usedInWindow`. If the amount does not fit the remaining capacity, the source transaction can still be sent, but only after an extra confirmation. The note says when the window resets, or that the full daily limit cannot cover the amount, or that a limit of 0 means the relayer will not finish it.
+Each destination contract has its own 24 hour `dailyLimit`, shared by everyone. The page reads `dailyLimit`, `windowStart`, and `usedInWindow`. The check uses the payout (the amount after the relayer fee), because the fee stays in the vault and is not minted or unlocked. If that payout does not fit the remaining capacity, the source transaction can still be sent, but only after an extra confirmation. The note says when the window resets, or that the full daily limit cannot cover the payout, or that a limit of 0 means the relayer will not finish it.
 
 ## Caveats
 
-- The contracts are unaudited and run by one owner and one relayer. The contracts charge no fee. Only bridge what you can afford to lose. This page never asks for a seed phrase.
+- The contracts are unaudited and run by one owner and one relayer. The relayer keeps a fee in the vault to cover its gas. The schedule is [`public/fees.json`](public/fees.json). Amounts below a route's minimum are not relayed automatically. Only bridge what you can afford to lose. This page never asks for a seed phrase.
 - Limits are read live. At the time of the included read-only test they were 50,000 SK and 0.005 ETH. If the operator changes them, `npm run read-chain` shows the new numbers and that test expectation needs updating.
 - Public RPCs can be slow or rate-limited. Log searches use 2,000-block windows because some Base RPCs reject a wider `eth_getLogs` range. The destination link looks back about 80,000 Base blocks or 20,000 PulseChain blocks. `usedRef` still marks the transfer complete when that link is not found yet; “Meklēt vēlreiz” searches again.
 - WalletConnect is not included. The page uses an injected EIP-1193 wallet and will ask it to switch or add PulseChain or Base.

@@ -4,12 +4,14 @@ import { blockedRecipients } from "../config/addresses.ts";
 import { CHAINS, type ChainKey } from "../config/chains.ts";
 import { DIRECTIONS, DIRECTION_IDS, type DirectionId } from "../config/directions.ts";
 import { errorCode, hasInjectedWallet } from "../hooks/useWallet.ts";
+import { useFees } from "../hooks/useFees.ts";
 import { useI18n } from "../i18n/I18n.tsx";
 import { ETH_GAS_RESERVE, maxBridgeAmount, maxSpendable, parseAmount } from "../lib/amount.ts";
 import { capacityState, capacityWarning } from "../lib/capacity.ts";
+import { FEE_ROUTE_BY_DIRECTION, quoteFee } from "../lib/fees.ts";
 import type { BalanceBook, Transparency } from "../lib/chainReads.ts";
 import { assertApproveCall, assertBridgeCall, encodeApproveSk, encodeDirection, type TxCall } from "../lib/encode.ts";
-import { amountToInput, formatAmount, formatWhen } from "../lib/format.ts";
+import { amountToInput, formatAmount, formatBps, formatWhen } from "../lib/format.ts";
 import { validateRecipient } from "../lib/recipient.ts";
 import { createPending, type StoredTransfer } from "../lib/tracker.ts";
 import { Badge } from "./ui/badge.tsx";
@@ -76,6 +78,7 @@ export function BridgeForm({
   onSubmitted,
 }: BridgeFormProps) {
   const { t, lang } = useI18n();
+  const fees = useFees();
   const [direction, setDirection] = useState<DirectionId>("sk-to-wsk");
   const [amountInput, setAmountInput] = useState("");
   const [otherRecipient, setOtherRecipient] = useState(false);
@@ -101,7 +104,9 @@ export function BridgeForm({
     limit && transparency
       ? capacityState({ ...limit, now: BigInt(transparency.readAt) })
       : null;
-  const warning = parsed.ok && cap ? capacityWarning(parsed.value, cap) : { kind: "none" as const };
+  const routeFee = fees.routes[FEE_ROUTE_BY_DIRECTION[direction]];
+  const quoted = parsed.ok ? quoteFee(parsed.value, routeFee, account, fees.exemptSenders) : null;
+  const warning = quoted && cap ? capacityWarning(quoted.payout, cap) : { kind: "none" as const };
 
   const balance = balances ? spendOf(balances, direction) : null;
   const gas = balances ? gasOf(balances, direction) : null;
@@ -121,6 +126,10 @@ export function BridgeForm({
       balance - parsed.value < ETH_GAS_RESERVE
     ) {
       amountProblem = t.gasReserve;
+    } else if (quoted?.belowMin) {
+      amountProblem = t.belowMin(formatAmount(quoted.minAmount, lang), config.sourceSymbol);
+    } else if (quoted && !quoted.exempt && quoted.payout <= 0n) {
+      amountProblem = t.amountZero;
     }
   }
 
@@ -336,10 +345,25 @@ export function BridgeForm({
               config.destSymbol,
             )}
           </p>
-          {parsed.ok ? (
+          {quoted ? (
             <p className="mt-1 text-sm">
-              {t.youReceive(formatAmount(parsed.value, lang), config.destSymbol)}
-              <span className="text-muted-foreground"> · {t.oneToOne}</span>
+              {quoted.exempt
+                ? t.feeExemptLine(formatAmount(quoted.payout, lang), config.destSymbol)
+                : routeFee.pctBps === 0
+                  ? t.feeFixedLine(
+                      formatAmount(quoted.fixed, lang),
+                      config.sourceSymbol,
+                      formatAmount(quoted.payout, lang),
+                      config.destSymbol,
+                    )
+                  : t.feePercentLine(
+                      formatAmount(quoted.fixed, lang),
+                      formatBps(routeFee.pctBps, lang),
+                      formatAmount(quoted.total, lang),
+                      config.sourceSymbol,
+                      formatAmount(quoted.payout, lang),
+                      config.destSymbol,
+                    )}
             </p>
           ) : null}
           {gasProblem ? <p className="mt-2 text-sm text-destructive">{gasProblem}</p> : null}

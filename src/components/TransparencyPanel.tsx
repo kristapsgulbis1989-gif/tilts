@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { ADDRESSES } from "../config/addresses.ts";
 import { addressUrl } from "../config/chains.ts";
+import { DIRECTION_IDS } from "../config/directions.ts";
+import { useFees } from "../hooks/useFees.ts";
 import { useI18n } from "../i18n/I18n.tsx";
 import type { Transparency } from "../lib/chainReads.ts";
-import { formatAmount, formatRatio, formatWhen } from "../lib/format.ts";
+import { FEE_ROUTE_BY_DIRECTION } from "../lib/fees.ts";
+import { formatAmount, formatBps, formatRatio, formatWhen } from "../lib/format.ts";
 import { Button } from "./ui/button.tsx";
 import { Card, CardContent } from "./ui/card.tsx";
 
@@ -18,6 +21,7 @@ interface TransparencyPanelProps {
 
 export function TransparencyPanel({ data, loading, error, onRefresh, onAddWsk, onAddPeth }: TransparencyPanelProps) {
   const { t, lang } = useI18n();
+  const fees = useFees();
   const [note, setNote] = useState<string | null>(null);
 
   async function run(action: () => Promise<void>) {
@@ -71,6 +75,27 @@ export function TransparencyPanel({ data, loading, error, onRefresh, onAddWsk, o
           </Button>
         </div>
         {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
+        <div>
+          <p className="mb-1 text-sm font-medium">{t.feeTitle}</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">{t.feeBody}</p>
+          <ul className="mt-3 grid gap-2 text-sm">
+            {DIRECTION_IDS.map((id) => {
+              const route = fees.routes[FEE_ROUTE_BY_DIRECTION[id]];
+              const fixed = formatAmount(route.fixed, lang);
+              const min = formatAmount(route.minAmount, lang);
+              return (
+                <li key={id} className="flex flex-col gap-0.5 rounded-lg border px-3 py-2 sm:flex-row sm:items-baseline sm:justify-between">
+                  <span>{t.directions[id].title}</span>
+                  <span className="text-muted-foreground">
+                    {route.pctBps === 0
+                      ? t.feeRouteFixed(fixed, route.token, min)
+                      : t.feeRoutePercent(fixed, formatBps(route.pctBps, lang), route.token, min)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
         <div>
           <p className="mb-2 text-sm font-medium">{t.addresses}</p>
           <ul className="grid gap-2 text-sm">

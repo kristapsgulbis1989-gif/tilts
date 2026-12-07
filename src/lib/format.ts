@@ -22,6 +22,16 @@ export function formatAmount(value: bigint, lang: Lang, maxFraction = 6): string
   return negative ? `−${body}` : body;
 }
 
+/** Basis points as a percent: 10 -> "0.1%" or "0,1%". */
+export function formatBps(bps: number, lang: Lang): string {
+  const abs = Math.abs(Math.trunc(bps));
+  const whole = Math.floor(abs / 100);
+  const frac = abs % 100;
+  if (frac === 0) return `${whole}%`;
+  const digits = String(frac).padStart(2, "0").replace(/0+$/, "");
+  return `${whole}${lang === "lv" ? "," : "."}${digits}%`;
+}
+
 function groupInteger(intStr: string, lang: Lang): string {
   const sep = lang === "lv" ? "\u00a0" : ",";
   return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, sep);

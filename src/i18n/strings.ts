@@ -10,8 +10,8 @@ const lv = {
   language: "Valoda",
   riskTitle: "Pirms lietošanas",
   riskBody:
-    "Līgumi nav auditēti, un tiltu darbina viens relayer un īpašnieks. Līgumi komisiju neietur. Lietojiet uz savu risku un tiltojiet tikai to, ko varat atļauties zaudēt. Šī lapa nekad neprasīs sēklas frāzi vai privāto atslēgu.",
-  feeNote: "Līgumi neietur tilta komisiju. Jūs maksājat tikai tīkla gāzi avota ķēdē.",
+    "Līgumi nav auditēti, un tiltu darbina viens relayer un īpašnieks. Relayer ietur komisiju, kas paliek vaultā un sedz relayer gāzi. Lietojiet uz savu risku un tiltojiet tikai to, ko varat atļauties zaudēt. Šī lapa nekad neprasīs sēklas frāzi vai privāto atslēgu.",
+  feeNote: "Relayer komisija paliek vaultā. Jūs maksājat arī avota ķēdes gāzi.",
   sameAddressNote: "Vienāds heksadecimālais pieraksts PulseChain un Base tīklos ir divi atsevišķi līgumi.",
   footerNote: "Statiska lapa. Nav servera, nav analītikas. Adreses ir failā src/config/addresses.ts.",
   addresses: "Līgumi",
@@ -22,8 +22,19 @@ const lv = {
   balance: "Atlikums",
   forGas: (amount: string, symbol: string) => `Gāzei: ${amount} ${symbol}`,
   youHaveOn: (chain: string, amount: string, symbol: string) => `Tev ${chain} tīklā: ${amount} ${symbol}`,
-  youReceive: (amount: string, symbol: string) => `Otrā pusē saņemsiet ${amount} ${symbol}`,
-  oneToOne: "1:1, bez līguma komisijas",
+  feeFixedLine: (fixed: string, token: string, payout: string, dest: string) =>
+    `Komisija: ${fixed} ${token} · Saņemsi: ${payout} ${dest}`,
+  feePercentLine: (fixed: string, pct: string, total: string, token: string, payout: string, dest: string) =>
+    `Komisija: ${fixed} + ${pct} = ${total} ${token} · Saņemsi: ${payout} ${dest}`,
+  feeExemptLine: (payout: string, dest: string) =>
+    `Komisija: 0 · Bez komisijas (īpašnieks) · Saņemsi: ${payout} ${dest}`,
+  belowMin: (min: string, token: string) => `Minimālā summa ir ${min} ${token}.`,
+  feeTitle: "Komisija",
+  feeBody:
+    "Komisija netiek izlaista un paliek vaultā. Tā sedz relayer gāzi. Zem minimuma relayer automātiski nepabeidz — to izdara īpašnieks.",
+  feeRouteFixed: (fixed: string, token: string, min: string) => `${fixed} ${token}, minimums ${min} ${token}`,
+  feeRoutePercent: (fixed: string, pct: string, token: string, min: string) =>
+    `${fixed} ${token} + ${pct}, minimums ${min} ${token}`,
   recipient: "Saņēmējs",
   differentRecipient: "Cits saņēmējs",
   recipientOff: "Saņēmējs ir savienotais maks. Ieslēdziet, lai norādītu citu adresi.",
@@ -151,8 +162,8 @@ const en: typeof lv = {
   language: "Language",
   riskTitle: "Before you use this",
   riskBody:
-    "The contracts are unaudited and operated by a single relayer and owner. The contracts charge no fee. Use them at your own risk and only bridge what you can afford to lose. This page will never ask for your seed phrase or private key.",
-  feeNote: "The contracts charge no bridge fee. You pay only source-chain gas.",
+    "The contracts are unaudited and operated by a single relayer and owner. The relayer keeps a fee in the vault to cover its gas. Use them at your own risk and only bridge what you can afford to lose. This page will never ask for your seed phrase or private key.",
+  feeNote: "The relayer fee stays in the vault. You also pay source-chain gas.",
   sameAddressNote: "The same hex address on PulseChain and Base is two different contracts.",
   footerNote: "Static page. No server, no analytics. Addresses live in src/config/addresses.ts.",
   addresses: "Contracts",
@@ -163,8 +174,16 @@ const en: typeof lv = {
   balance: "Balance",
   forGas: (amount, symbol) => `For gas: ${amount} ${symbol}`,
   youHaveOn: (chain, amount, symbol) => `You have on ${chain}: ${amount} ${symbol}`,
-  youReceive: (amount, symbol) => `You receive ${amount} ${symbol} on the other side`,
-  oneToOne: "1:1, no contract fee",
+  feeFixedLine: (fixed, token, payout, dest) => `Fee: ${fixed} ${token} · You receive: ${payout} ${dest}`,
+  feePercentLine: (fixed, pct, total, token, payout, dest) =>
+    `Fee: ${fixed} + ${pct} = ${total} ${token} · You receive: ${payout} ${dest}`,
+  feeExemptLine: (payout, dest) => `Fee: 0 · No fee (owner) · You receive: ${payout} ${dest}`,
+  belowMin: (min, token) => `Minimum amount is ${min} ${token}.`,
+  feeTitle: "Fee",
+  feeBody:
+    "The fee is not minted or unlocked. It stays in the vault and covers relayer gas. Transfers below the minimum are not relayed automatically; the owner handles those.",
+  feeRouteFixed: (fixed, token, min) => `${fixed} ${token}, minimum ${min} ${token}`,
+  feeRoutePercent: (fixed, pct, token, min) => `${fixed} ${token} + ${pct}, minimum ${min} ${token}`,
   recipient: "Recipient",
   differentRecipient: "Different recipient",
   recipientOff: "The recipient is the connected wallet. Turn this on to enter another address.",

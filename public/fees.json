@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "description": "Tilts bridge relayer fee. payout = amount - fixed - floor(amount * pctBps / 10000). The fee is not minted/unlocked and stays in the vault. Transfers below minAmount are not relayed automatically. All amounts in wei (18 decimals).",
+  "exemptSenders": [
+    "0xD96E208C5d7C038dB721BD56b54b31Cf8D4f82A9"
+  ],
+  "routes": {
+    "sk_lock_to_wsk_mint": {
+      "label": "SK -> wSK (PulseChain -> Base)",
+      "token": "SK",
+      "decimals": 18,
+      "pctBps": 0,
+      "fixed": "5000000000000000000",
+      "minAmount": "15000000000000000000"
+    },
+    "wsk_burn_to_sk_unlock": {
+      "label": "wSK -> SK (Base -> PulseChain)",
+      "token": "wSK",
+      "decimals": 18,
+      "pctBps": 0,
+      "fixed": "3000000000000000000",
+      "minAmount": "9000000000000000000"
+    },
+    "eth_lock_to_peth_mint": {
+      "label": "ETH -> PETH (Base -> PulseChain)",
+      "token": "ETH",
+      "decimals": 18,
+      "pctBps": 10,
+      "fixed": "1000000000000",
+      "minAmount": "3000000000000"
+    },
+    "peth_burn_to_eth_unlock": {
+      "label": "PETH -> ETH (PulseChain -> Base)",
+      "token": "PETH",
+      "decimals": 18,
+      "pctBps": 10,
+      "fixed": "5000000000000",
+      "minAmount": "15000000000000"
+    }
+  }
+}
