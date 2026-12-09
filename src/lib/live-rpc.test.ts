@@ -7,7 +7,7 @@ import { readTransparency, readUsedRef } from "./chainReads.ts";
 import { formatTransparency } from "./report.ts";
 
 const SK_LIMIT = 50_000n * 10n ** 18n;
-const ETH_LIMIT = 5_000_000_000_000_000n;
+const ETH_LIMIT = 500_000_000_000_000_000n;
 
 describe("live public RPC", () => {
   it("reads backing, token metadata, and relayer limits", async () => {

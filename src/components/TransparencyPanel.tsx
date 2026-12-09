@@ -52,6 +52,7 @@ export function TransparencyPanel({ data, loading, error, onRefresh, onAddWsk, o
             ratio={data ? formatRatio(data.skOnVault, data.wskSupply, lang) : null}
             supply={data?.wskSupply ?? null}
             vault={data?.skOnVault ?? null}
+            vaultToken="SK"
           />
           <BackingRow
             leftLabel={t.ethBacking}
@@ -61,6 +62,7 @@ export function TransparencyPanel({ data, loading, error, onRefresh, onAddWsk, o
             ratio={data ? formatRatio(data.ethOnVault, data.pethSupply, lang) : null}
             supply={data?.pethSupply ?? null}
             vault={data?.ethOnVault ?? null}
+            vaultToken="ETH"
           />
         </div>
         {data ? (
@@ -121,6 +123,7 @@ function BackingRow({
   ratio,
   supply,
   vault,
+  vaultToken,
 }: {
   leftLabel: string;
   left: string;
@@ -129,9 +132,11 @@ function BackingRow({
   ratio: string | null;
   supply: bigint | null;
   vault: bigint | null;
+  vaultToken: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const short = supply !== null && vault !== null && supply > 0n && vault < supply;
+  const fees = supply !== null && vault !== null ? (vault > supply ? vault - supply : 0n) : null;
   return (
     <div className="rounded-xl border px-3 py-3">
       <div className="grid grid-cols-2 gap-3">
@@ -147,7 +152,16 @@ function BackingRow({
       <p className="mt-3 text-sm">
         <span className="text-muted-foreground">{t.ratio} </span>
         {supply === null ? "…" : ratio === null ? t.noSupply : ratio}
-        {ratio ? <span className="text-muted-foreground"> · {short ? t.shortfall : t.matched}</span> : null}
+        {ratio ? (
+          <span className="text-muted-foreground">
+            {" "}
+            · {short ? t.shortfall : fees !== null && fees > 0n ? t.matchedWithFees : t.matched}
+          </span>
+        ) : null}
+      </p>
+      <p className="mt-1 text-sm">
+        <span className="text-muted-foreground">{t.accumulatedFees}: </span>
+        {fees === null ? "…" : `${formatAmount(fees, lang)} ${vaultToken}`}
       </p>
     </div>
   );

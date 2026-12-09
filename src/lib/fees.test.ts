@@ -18,53 +18,56 @@ function quote(amount: bigint, routeId: keyof ReturnType<typeof config>["routes"
 describe("relayer fee", () => {
   it("reads the published schedule", () => {
     const fees = config();
-    expect(fees.routes.sk_lock_to_wsk_mint.pctBps).toBe(0);
-    expect(fees.routes.wsk_burn_to_sk_unlock.pctBps).toBe(0);
-    expect(fees.routes.eth_lock_to_peth_mint.pctBps).toBe(10);
-    expect(fees.routes.peth_burn_to_eth_unlock.pctBps).toBe(10);
-    expect(fees.routes.sk_lock_to_wsk_mint.fixed).toBe(5n * E);
+    expect(fees.routes.sk_lock_to_wsk_mint.pctBps).toBe(40);
+    expect(fees.routes.wsk_burn_to_sk_unlock.pctBps).toBe(24);
+    expect(fees.routes.eth_lock_to_peth_mint.pctBps).toBe(24);
+    expect(fees.routes.peth_burn_to_eth_unlock.pctBps).toBe(40);
+    for (const id of Object.keys(fees.routes) as (keyof typeof fees.routes)[]) {
+      expect(fees.routes[id].fixed).toBe(0n);
+    }
     expect(fees.routes.sk_lock_to_wsk_mint.minAmount).toBe(15n * E);
-    expect(fees.routes.wsk_burn_to_sk_unlock.fixed).toBe(3n * E);
     expect(fees.routes.wsk_burn_to_sk_unlock.minAmount).toBe(9n * E);
+    expect(fees.routes.eth_lock_to_peth_mint.minAmount).toBe(3_000_000_000_000n);
+    expect(fees.routes.peth_burn_to_eth_unlock.minAmount).toBe(15_000_000_000_000n);
     expect(fees.exemptSenders).toEqual(["0xD96E208C5d7C038dB721BD56b54b31Cf8D4f82A9"]);
   });
 
-  it("charges a fixed SK fee and no percent", () => {
-    expect(quote(100n * E, "sk_lock_to_wsk_mint")).toMatchObject({
+  it("charges 0.4% on SK -> wSK from bps with no fixed fee", () => {
+    expect(quote(1000n * E, "sk_lock_to_wsk_mint")).toMatchObject({
       exempt: false,
       belowMin: false,
-      percent: 0n,
-      total: 5n * E,
-      payout: 95n * E,
+      fixed: 0n,
+      percent: 4n * E,
+      total: 4n * E,
+      payout: 996n * E,
     });
-    expect(quote(10_000n * E, "sk_lock_to_wsk_mint").payout).toBe(9_995n * E);
     expect(quote(14n * E, "sk_lock_to_wsk_mint").belowMin).toBe(true);
-    expect(quote(15n * E, "sk_lock_to_wsk_mint")).toMatchObject({ belowMin: false, payout: 10n * E });
+    expect(quote(15n * E, "sk_lock_to_wsk_mint")).toMatchObject({ belowMin: false, payout: 14_940_000_000_000_000_000n });
   });
 
-  it("charges a fixed wSK fee and no percent", () => {
-    expect(quote(100n * E, "wsk_burn_to_sk_unlock")).toMatchObject({
-      percent: 0n,
-      total: 3n * E,
-      payout: 97n * E,
+  it("charges 0.24% on wSK -> SK from bps with no fixed fee", () => {
+    expect(quote(996n * E, "wsk_burn_to_sk_unlock")).toMatchObject({
+      fixed: 0n,
+      total: 2_390_400_000_000_000_000n,
+      payout: 993_609_600_000_000_000_000n,
       belowMin: false,
     });
     expect(quote(8n * E, "wsk_burn_to_sk_unlock").belowMin).toBe(true);
     expect(quote(9n * E, "wsk_burn_to_sk_unlock").belowMin).toBe(false);
   });
 
-  it("keeps the 0.1% ETH and PETH fees in wei", () => {
+  it("charges 0.24% ETH and 0.4% PETH fees in wei", () => {
     const milli = 10n ** 15n;
     const eth = quote(milli, "eth_lock_to_peth_mint");
-    expect(eth.fixed).toBe(1_000_000_000_000n);
-    expect(eth.percent).toBe(1_000_000_000_000n);
-    expect(eth.payout).toBe(998_000_000_000_000n);
+    expect(eth.fixed).toBe(0n);
+    expect(eth.percent).toBe(2_400_000_000_000n);
+    expect(eth.payout).toBe(997_600_000_000_000n);
     expect(eth.belowMin).toBe(false);
 
     const peth = quote(milli, "peth_burn_to_eth_unlock");
-    expect(peth.fixed).toBe(5_000_000_000_000n);
-    expect(peth.percent).toBe(1_000_000_000_000n);
-    expect(peth.payout).toBe(994_000_000_000_000n);
+    expect(peth.fixed).toBe(0n);
+    expect(peth.percent).toBe(4_000_000_000_000n);
+    expect(peth.payout).toBe(996_000_000_000_000n);
   });
 
   it("floors the percent fee", () => {
